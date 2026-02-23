@@ -1,0 +1,107 @@
+# Use-SVMs-for-linear-
+Load and prepare a dataset for binary classification
+
+# Import Libraries
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn import datasets
+from sklearn.model_selection import train_test_split, GridSearchCV, cross_val_score
+from sklearn.svm import SVC
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import classification_report, accuracy_score
+
+# ---------------------------------
+# 1. Load Dataset (Binary Classification)
+# ---------------------------------
+# Using Breast Cancer Dataset (Binary: Malignant/Benign)
+data = datasets.load_breast_cancer()
+X = data.data
+y = data.target
+
+# For visualization (2D), take first two features only
+X_2d = X[:, :2]
+
+# ---------------------------------
+# 2. Train-Test Split
+# ---------------------------------
+X_train, X_test, y_train, y_test = train_test_split(
+    X_2d, y, test_size=0.2, random_state=42
+)
+
+# ---------------------------------
+# 3. Feature Scaling (Important for SVM)
+# ---------------------------------
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+# ---------------------------------
+# 4. Train SVM with Linear Kernel
+# ---------------------------------
+svm_linear = SVC(kernel='linear', C=1)
+svm_linear.fit(X_train, y_train)
+
+# ---------------------------------
+# 5. Train SVM with RBF Kernel
+# ---------------------------------
+svm_rbf = SVC(kernel='rbf', C=1, gamma=0.1)
+svm_rbf.fit(X_train, y_train)
+
+# ---------------------------------
+# 6. Evaluate Model
+# ---------------------------------
+y_pred_linear = svm_linear.predict(X_test)
+y_pred_rbf = svm_rbf.predict(X_test)
+
+print("Linear Kernel Accuracy:", accuracy_score(y_test, y_pred_linear))
+print("RBF Kernel Accuracy:", accuracy_score(y_test, y_pred_rbf))
+
+print("\nClassification Report (RBF Kernel):\n")
+print(classification_report(y_test, y_pred_rbf))
+
+# ---------------------------------
+# 7. Cross Validation
+# ---------------------------------
+cv_scores = cross_val_score(svm_rbf, X_train, y_train, cv=5)
+print("\nCross Validation Accuracy:", np.mean(cv_scores))
+
+# ---------------------------------
+# 8. Hyperparameter Tuning (C & Gamma)
+# ---------------------------------
+param_grid = {
+    'C': [0.1, 1, 10, 100],
+    'gamma': [1, 0.1, 0.01, 0.001],
+    'kernel': ['rbf']
+}
+
+grid = GridSearchCV(SVC(), param_grid, refit=True, cv=5)
+grid.fit(X_train, y_train)
+
+print("\nBest Parameters:", grid.best_params_)
+
+# ---------------------------------
+# 9. Decision Boundary Visualization (2D)
+# ---------------------------------
+def plot_decision_boundary(model, X, y, title):
+    x_min, x_max = X[:, 0].min() - 1, X[:, 0].max() + 1
+    y_min, y_max = X[:, 1].min() - 1, X[:, 1].max() + 1
+    xx, yy = np.meshgrid(
+        np.arange(x_min, x_max, 0.01),
+        np.arange(y_min, y_max, 0.01)
+    )
+
+    Z = model.predict(np.c_[xx.ravel(), yy.ravel()])
+    Z = Z.reshape(xx.shape)
+
+    plt.contourf(xx, yy, Z, alpha=0.3)
+    plt.scatter(X[:, 0], X[:, 1], c=y, cmap='coolwarm')
+    plt.title(title)
+    plt.xlabel("Feature 1")
+    plt.ylabel("Feature 2")
+    plt.show()
+
+# Plot Linear Kernel
+plot_decision_boundary(svm_linear, X_train, y_train, "SVM Linear Kernel Decision Boundary")
+
+# Plot RBF Kernel
+plot_decision_boundary(svm_rbf, X_train, y_train, "SVM RBF Kernel Decision Boundary")
